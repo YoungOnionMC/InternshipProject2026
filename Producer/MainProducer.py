@@ -77,4 +77,4 @@ def generateRecord():
         JSON["prev_ports"] = portList
     return JSON
 
-print(generateRecord())
+print(json.dumps(generateRecord()))
