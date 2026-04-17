@@ -2,6 +2,8 @@ import json
 import random
 import datetime
 
+import redis
+
 galaxies = [
     "Milky Way",
     "Alpha Centauri",
@@ -63,7 +65,7 @@ def generateRecord():
         JSON["crew_count"] = random.randint(1, 50) 
 
     if(random.random() > 0.001):
-        JSON["arrival_time"] = str(random_date(datetime.datetime(2100, 1, 1), datetime.datetime(2200, 12, 31)))
+        JSON["arrival_time"] = random_date(datetime.datetime(2100, 1, 1), datetime.datetime(2200, 12, 31)).isoformat()
 
     if(random.random() > 0.01):
         
@@ -77,4 +79,14 @@ def generateRecord():
         JSON["prev_ports"] = portList
     return JSON
 
-print(json.dumps(generateRecord()))
+def send_to_redis(client, json):
+    print(json)
+    client.lpush("docking_request_queue", json)
+
+def main():
+    with redis.Redis(host='localhost', port=6379, db=0) as client:
+        
+        JSON = json.dumps(generateRecord())
+        send_to_redis(client, JSON)
+
+main()

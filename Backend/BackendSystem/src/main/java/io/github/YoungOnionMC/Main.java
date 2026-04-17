@@ -1,4 +1,4 @@
-package org.onion;
+package io.github.YoungOnionMC;
 
 import java.sql.Connection;
 import java.sql.DriverManager;

@@ -1,4 +1,4 @@
-package org.onion;
+package io.github.YoungOnionMC;
 
 import java.util.Date;
 import java.util.List;
