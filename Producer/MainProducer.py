@@ -41,7 +41,7 @@ def random_date(start, end):
     random_second = random.randrange(int_delta)
     return start + datetime.timedelta(seconds=random_second)
 
-def generateRecord():
+def generateNewRecord():
     JSON = {}
 
     if(random.random() > 0.01):
@@ -79,14 +79,19 @@ def generateRecord():
         JSON["prev_ports"] = portList
     return JSON
 
+def editExistingRecord():
+    pass
+
 def send_to_redis(client, json):
     print(json)
     client.lpush("docking_request_queue", json)
 
 def main():
     with redis.Redis(host='localhost', port=6379, db=0) as client:
-        
-        JSON = json.dumps(generateRecord())
+        if(random.random() > 0.6):
+            JSON = json.dumps(editExistingRecord())
+        else:
+            JSON = json.dumps(generateNewRecord())
         send_to_redis(client, JSON)
 
 main()
