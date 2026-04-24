@@ -31,7 +31,7 @@ def generateShipID():
     prefix += '-' + str(int(random.randrange(0, 9999)))
     return prefix
 
-def random_date(start, end):
+def random_date(start: datetime, end: datetime):
     """
     This function will return a random datetime between two datetime 
     objects.
@@ -64,11 +64,10 @@ def generateNewRecord():
     if(random.random() > 0.001):
         JSON["crew_count"] = random.randint(1, 50) 
 
-    if(random.random() > 0.001):
-        JSON["arrival_time"] = random_date(datetime.datetime(2100, 1, 1), datetime.datetime(2200, 12, 31)).isoformat()
+    #if(random.random() > 0.001):
+    #    JSON["arrival_time"] = random_date(datetime.datetime(2100, 1, 1), datetime.datetime(2200, 12, 31)).isoformat()
 
     if(random.random() > 0.01):
-        
         portList = []
         ports = random.randint(1, 3)
         for i in range(ports):
@@ -82,13 +81,13 @@ def generateNewRecord():
 def editExistingRecord():
     pass
 
-def send_to_redis(client, json):
-    print(json)
+def send_to_redis(client: redis.Redis, json: str):
+    # print(json)
     client.lpush("docking_request_queue", json)
 
 def main():
     with redis.Redis(host='localhost', port=6379, db=0) as client:
-        if(random.random() > 0.6):
+        if(random.random() > 1.6):
             JSON = json.dumps(editExistingRecord())
         else:
             JSON = json.dumps(generateNewRecord())
