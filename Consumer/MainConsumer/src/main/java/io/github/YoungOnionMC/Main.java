@@ -34,6 +34,8 @@ public class Main {
             e.printStackTrace();
         }
 
+        // todo read existing table record when first starting up
+
         var pool = Executors.newScheduledThreadPool(1).scheduleAtFixedRate(Main::writeClassificationMap, 0, 5, TimeUnit.SECONDS);
 
 
@@ -48,19 +50,22 @@ public class Main {
     static void writeClassificationMap() {
         if (conn != null) {
             try {
-                var stmt = conn.prepareStatement("INSERT INTO sus_table VALUES (?, ?, ?, ?)");
-
+                var insertStmt = conn.prepareStatement("INSERT INTO sus_table VALUES (?, ?, ?, ?)");
+                var deleteStmt = conn.prepareStatement("DELETE FROM sus_table WHERE id = ?");
                 for(var kv : Classifier.portSusMap.entrySet()) {
                     var now = Date.from(Instant.now());
-                    var name = kv.getKey() + now;
+                    var name = kv.getKey();
                     var classification = kv.getValue();
 
-                    stmt.setString(1, name);
-                    stmt.setInt(2, classification.safe());
-                    stmt.setInt(3, classification.suspicious());
-                    stmt.setTimestamp(4, new java.sql.Timestamp(now.getTime()));
+                    insertStmt.setString(1, name);
+                    insertStmt.setInt(2, classification.safe());
+                    insertStmt.setInt(3, classification.suspicious());
+                    insertStmt.setTimestamp(4, new java.sql.Timestamp(now.getTime()));
 
-                    stmt.execute();
+                    deleteStmt.setString(1, name);
+
+                    deleteStmt.execute();
+                    insertStmt.execute();
                 }
             } catch (SQLException e) {
                 throw new RuntimeException(e);
@@ -80,7 +85,7 @@ public class Main {
                     var dockingReq = mapper.readValue(rawJSON, DockingRequest.class);
                     Classifier.classify(dockingReq);
 
-                    var stmt = conn.prepareStatement("INSERT INTO docking_table VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
+                    var stmt = conn.prepareStatement("INSERT INTO docking_table VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
                     if (dockingReq.shipID() == null) {
                         continue;
                     }
@@ -121,9 +126,12 @@ public class Main {
                         stmt.setArray(7, null);
                     }
 
+                    var now = Date.from(Instant.now());
+                    stmt.setTimestamp(8, new java.sql.Timestamp(now.getTime()));
+
                     boolean partialData = dockingReq.prevPorts() == null || dockingReq.cargo() == null ||
                             dockingReq.crewCount() == 0 || dockingReq.timestamp() == null || dockingReq.portID() == null;
-                    stmt.setBoolean(8, partialData);
+                    stmt.setBoolean(9, partialData);
 
                     stmt.execute();
 

@@ -15,6 +15,7 @@ public class SchemaSetup {
                 "crew_count INT," +
                 "arrival_time TIMESTAMP," +
                 "prev_ports VARCHAR(255) []," +
+                "last_update TIMESTAMP NOT NULL," +
                 "partial_data BOOLEAN NOT NULL)");
 
         boolean result = stmt.execute();

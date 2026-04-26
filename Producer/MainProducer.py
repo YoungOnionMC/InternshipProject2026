@@ -89,7 +89,7 @@ def main():
     with redis.Redis(host='localhost', port=6379, db=0) as client:
         while(True):
             jsons_packet_size = random.randint(1, 20)
-            ms_between_packet = random.randint(10, 60000)
+            ms_between_packet = random.randint(10, 6000)
             for i in range(jsons_packet_size):
                 if(random.random() > 1.6):
                     JSON = json.dumps(editExistingRecord())
