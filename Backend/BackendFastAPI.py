@@ -15,25 +15,28 @@ def get_ports():
     port_list = {}
     cursor = conn.cursor()
 
-    cursor.execute("SELECT * FROM docking_table")
+    cursor.execute("SELECT (id, safe, sus) FROM sus_table")
+    for record in cursor:
+        port_list[record[0][0]] = [record[0][1], record[0][2]]
 
-    return {"Hello": "World"}
+    return port_list
 
 @app.get("/ports/{port_name}")
 def get_specific_port(port_name: str):
-    port_list = {}
+    ret = {}
     cursor = conn.cursor(row_factory=dict_row)
 
-    cursor.execute("SELECT * FROM docking_table WHERE port=(%s) ORDER BY last_update DESC LIMIT 3;", [port_name])
+    cursor.execute("SELECT * FROM docking_table WHERE port=(%s) ORDER BY last_update DESC LIMIT 20;", [port_name])
+    records = []
     for record in cursor:
-        print(record["crew_count"])
+        records.append(record)
+    ret["records"] = records
 
     cursor.execute("SELECT * FROM sus_table WHERE id=(%s);", [port_name])
-    for record in cursor:
-        print(record)
-    #print("Safe count: " + cursor.fetchone()["safe"])
-    return { "port_name": port_name }
+    ret["classification"] = cursor.fetchone()
+    return ret
 
+# todo when there is fetching old records/ships from the docking table to update previous ports
 @app.get("/watchlist")
 def unsafe_ships():
     pass
