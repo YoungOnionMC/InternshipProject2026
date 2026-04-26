@@ -1,6 +1,7 @@
 import json
 import random
 import datetime
+import time
 
 import redis
 
@@ -44,8 +45,7 @@ def random_date(start: datetime, end: datetime):
 def generateNewRecord():
     JSON = {}
 
-    if(random.random() > 0.01):
-        JSON["ship_id"] = generateShipID()
+    JSON["ship_id"] = generateShipID()
 
     if(random.random() > 0.001):
         JSON["port"] = random.choice(galaxies)
@@ -64,8 +64,8 @@ def generateNewRecord():
     if(random.random() > 0.001):
         JSON["crew_count"] = random.randint(1, 50) 
 
-    #if(random.random() > 0.001):
-    #    JSON["arrival_time"] = random_date(datetime.datetime(2100, 1, 1), datetime.datetime(2200, 12, 31)).isoformat()
+    if(random.random() > 0.001):
+        JSON["arrival_time"] = random_date(datetime.datetime(2100, 1, 1), datetime.datetime(2200, 12, 31)).isoformat()
 
     if(random.random() > 0.01):
         portList = []
@@ -87,10 +87,16 @@ def send_to_redis(client: redis.Redis, json: str):
 
 def main():
     with redis.Redis(host='localhost', port=6379, db=0) as client:
-        if(random.random() > 1.6):
-            JSON = json.dumps(editExistingRecord())
-        else:
-            JSON = json.dumps(generateNewRecord())
-        send_to_redis(client, JSON)
+        while(True):
+            jsons_packet_size = random.randint(1, 20)
+            ms_between_packet = random.randint(10, 60000)
+            for i in range(jsons_packet_size):
+                if(random.random() > 1.6):
+                    JSON = json.dumps(editExistingRecord())
+                else:
+                    JSON = json.dumps(generateNewRecord())
+                send_to_redis(client, JSON)
+            print(f"Added {jsons_packet_size} records")
+            time.sleep(ms_between_packet / 1000)
 
 main()

@@ -25,20 +25,34 @@ public class Classifier {
     static HashMap<String, Suspectibility> portSusMap = new HashMap<>();
 
     public static void classify(DockingRequest dockingReq) {
+        if (dockingReq.cargo() == null) return;
         float score = 0.0f;
         for (var cargo : dockingReq.cargo()) {
             score += cargoScoring.get(cargo);
         }
 
         String portID = dockingReq.portID();
-        float finalScore = score;
+        final float finalScore = score;
         if(!portSusMap.containsKey(portID)) {
-            portSusMap.put(portID, new Suspectibility(finalScore <= 0.25f ? 1 : 0, finalScore > 0.25f ? 1 : 0, Date.from(Instant.now())));
+            if (portID == null) {
+                portID = "Missing Port";
+                score = 1.0f;
+                portSusMap.put(portID, new Suspectibility(0, 1, Date.from(Instant.now())));
+            } else {
+                portSusMap.put(portID, new Suspectibility(finalScore <= 0.25f ? 1 : 0, finalScore > 0.25f ? 1 : 0, Date.from(Instant.now())));
+            }
         } else {
-            portSusMap.computeIfPresent(portID, (k, suspectibility) ->
-                    new Suspectibility(suspectibility.safe() + (finalScore <= 0.25f ? 1 : 0),
-                            suspectibility.suspicious() + (finalScore > 0.25f ? 1 : 0),
-                            Date.from(Instant.now())));
+            if (portID == null) {
+                portSusMap.computeIfPresent("Missing Port", (k, suspectibility) ->
+                        new Suspectibility(suspectibility.safe() ,
+                                suspectibility.suspicious() + 1,
+                                Date.from(Instant.now())));
+            } else {
+                portSusMap.computeIfPresent(portID, (k, suspectibility) ->
+                        new Suspectibility(suspectibility.safe() + (finalScore <= 0.25f ? 1 : 0),
+                                suspectibility.suspicious() + (finalScore > 0.25f ? 1 : 0),
+                                Date.from(Instant.now())));
+            }
         }
     }
 }

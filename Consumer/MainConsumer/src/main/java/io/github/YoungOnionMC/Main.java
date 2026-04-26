@@ -10,6 +10,9 @@ import java.sql.Array;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
+import java.time.Instant;
+import java.time.LocalTime;
+import java.util.Date;
 import java.util.List;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -24,7 +27,7 @@ public class Main {
     public static void main(String[] args) {
         try {
             conn = DriverManager.getConnection(POSTGRES_URL, USER, PASSWORD);
-            if(conn != null) {
+            if (conn != null) {
                 SchemaSetup.setup(conn);
             }
         } catch (SQLException e) {
@@ -33,70 +36,100 @@ public class Main {
 
         var pool = Executors.newScheduledThreadPool(1).scheduleAtFixedRate(Main::writeClassificationMap, 0, 5, TimeUnit.SECONDS);
 
-        while (true) {
-            try (RedisClient redisClient = RedisClient.create("redis://localhost:6379")) {
-                try (var redisConn = redisClient.connect()) {
-                    processRedisData(redisConn);
-                }
+
+        try (RedisClient redisClient = RedisClient.create("redis://localhost:6379")) {
+            try (var redisConn = redisClient.connect()) {
+                processRedisData(redisConn);
             }
         }
+
     }
 
     static void writeClassificationMap() {
         if (conn != null) {
+            try {
+                var stmt = conn.prepareStatement("INSERT INTO sus_table VALUES (?, ?, ?, ?)");
 
-            // todo: stuff for syncing the sus map
+                for(var kv : Classifier.portSusMap.entrySet()) {
+                    var now = Date.from(Instant.now());
+                    var name = kv.getKey() + now;
+                    var classification = kv.getValue();
+
+                    stmt.setString(1, name);
+                    stmt.setInt(2, classification.safe());
+                    stmt.setInt(3, classification.suspicious());
+                    stmt.setTimestamp(4, new java.sql.Timestamp(now.getTime()));
+
+                    stmt.execute();
+                }
+            } catch (SQLException e) {
+                throw new RuntimeException(e);
+            }
         }
     }
 
     static void processRedisData(StatefulRedisConnection<String, String> connection) {
         var syncCommands = connection.sync();
+        while (true) {
+            if (syncCommands.llen("docking_request_queue") == 0) continue;
+            KeyValue<String, String> messages = syncCommands.brpop(0, "docking_request_queue");
+            if (messages != null) {
+                String rawJSON = messages.getValue();
+                ObjectMapper mapper = new ObjectMapper();
+                try {
+                    var dockingReq = mapper.readValue(rawJSON, DockingRequest.class);
+                    Classifier.classify(dockingReq);
 
-        KeyValue<String, String> messages = syncCommands.brpop(0, "docking_request_queue");
-        if(messages != null) {
-            String rawJSON = messages.getValue();
-            ObjectMapper mapper = new ObjectMapper();
-            try {
-                var dockingReq = mapper.readValue(rawJSON, DockingRequest.class);
-                Classifier.classify(dockingReq);
-
-                var stmt = conn.prepareStatement("INSERT INTO docking_table VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
-                if (dockingReq.shipID() != null && dockingReq.timestamp() != null) {
-                    String dockID = dockingReq.shipID() + "-" + dockingReq.timestamp();
+                    var stmt = conn.prepareStatement("INSERT INTO docking_table VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
+                    if (dockingReq.shipID() == null) {
+                        continue;
+                    }
+                    String dockID;
+                    if (dockingReq.timestamp() != null) {
+                        dockID = dockingReq.shipID() + "-" + dockingReq.timestamp();
+                    } else {
+                        dockID = dockingReq.shipID() + "-" + LocalTime.now();
+                    }
                     stmt.setString(1, dockID);
-                } else {
-                    // todo generate unique id if either are null
-                }
-                if (dockingReq.shipID() != null) {
                     stmt.setString(2, dockingReq.shipID());
-                }
-                if (dockingReq.portID() != null) {
-                    stmt.setString(3, dockingReq.portID());
-                }
-                if (dockingReq.cargo() != null) {
-                    var cargoArray = conn.createArrayOf("varchar", dockingReq.cargo().toArray());
-                    stmt.setArray(4, cargoArray);
-                }
-                if (dockingReq.crewCount() != 0) {
-                    stmt.setInt(5, dockingReq.crewCount());
-                }
-                if (dockingReq.timestamp() != null) {
-                    java.sql.Date sqlDate = new java.sql.Date(dockingReq.timestamp().getTime());
-                    stmt.setDate(6, sqlDate);
-                }
-                if (dockingReq.prevPorts() != null) {
-                    var portArray = conn.createArrayOf("varchar", dockingReq.prevPorts().toArray());
-                    stmt.setArray(7, portArray);
-                }
+                    if (dockingReq.portID() != null) {
+                        stmt.setString(3, dockingReq.portID());
+                    } else {
+                        stmt.setString(3, null);
+                    }
+                    if (dockingReq.cargo() != null) {
+                        var cargoArray = conn.createArrayOf("varchar", dockingReq.cargo().toArray());
+                        stmt.setArray(4, cargoArray);
+                    } else {
+                        stmt.setArray(4, null);
+                    }
+                    if (dockingReq.crewCount() != 0) {
+                        stmt.setInt(5, dockingReq.crewCount());
+                    } else {
+                        stmt.setInt(5, 0);
+                    }
+                    if (dockingReq.timestamp() != null) {
+                        java.sql.Date sqlDate = new java.sql.Date(dockingReq.timestamp().getTime());
+                        stmt.setDate(6, sqlDate);
+                    } else {
+                        stmt.setDate(6, null);
+                    }
+                    if (dockingReq.prevPorts() != null) {
+                        var portArray = conn.createArrayOf("varchar", dockingReq.prevPorts().toArray());
+                        stmt.setArray(7, portArray);
+                    } else {
+                        stmt.setArray(7, null);
+                    }
 
-                boolean partialData = dockingReq.shipID() == null || dockingReq.prevPorts() == null || dockingReq.cargo() == null ||
-                        dockingReq.crewCount() == 0 || dockingReq.timestamp() == null || dockingReq.portID() == null;
-                stmt.setBoolean(8, partialData);
+                    boolean partialData = dockingReq.prevPorts() == null || dockingReq.cargo() == null ||
+                            dockingReq.crewCount() == 0 || dockingReq.timestamp() == null || dockingReq.portID() == null;
+                    stmt.setBoolean(8, partialData);
 
-                stmt.execute();
+                    stmt.execute();
 
-            } catch (JsonProcessingException | SQLException e) {
-                e.printStackTrace();
+                } catch (JsonProcessingException | SQLException e) {
+                    e.printStackTrace();
+                }
             }
         }
     }

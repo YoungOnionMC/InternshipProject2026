@@ -1,1 +1,4 @@
-Producer/venv/
+*/venv/
+Consumer/MainConsumer/.idea/inspectionProfiles/
+.vscode/
+*/__pycache__/
