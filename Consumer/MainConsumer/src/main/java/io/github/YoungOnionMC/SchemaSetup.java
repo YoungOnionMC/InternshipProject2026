@@ -15,6 +15,7 @@ public class SchemaSetup {
                 "crew_count INT," +
                 "arrival_time TIMESTAMP," +
                 "prev_ports VARCHAR(255) []," +
+                "suspicious BOOLEAN NOT NULL," +
                 "last_update TIMESTAMP NOT NULL," +
                 "partial_data BOOLEAN NOT NULL)");
 
@@ -37,5 +38,17 @@ public class SchemaSetup {
         } else {
             int count = stmt.getUpdateCount();
         }
+
+        stmt = conn.prepareStatement("SELECT * from sus_table");
+        result = stmt.execute();
+        if(result) {
+            var resultSet = stmt.getResultSet();
+            while(resultSet.next()) {
+                Classifier.portSusMap.put(resultSet.getString(1),
+                        new Classifier.Suspectibility(resultSet.getInt(2), resultSet.getInt(3), resultSet.getDate(4)));
+            }
+            resultSet.close();
+        }
+        stmt.close();
     }
 }

@@ -83,9 +83,9 @@ public class Main {
                 ObjectMapper mapper = new ObjectMapper();
                 try {
                     var dockingReq = mapper.readValue(rawJSON, DockingRequest.class);
-                    Classifier.classify(dockingReq);
+                    boolean suspicious = Classifier.classify(dockingReq);
 
-                    var stmt = conn.prepareStatement("INSERT INTO docking_table VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
+                    var stmt = conn.prepareStatement("INSERT INTO docking_table VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
                     if (dockingReq.shipID() == null) {
                         continue;
                     }
@@ -126,12 +126,14 @@ public class Main {
                         stmt.setArray(7, null);
                     }
 
+                    stmt.setBoolean(8, suspicious);
+
                     var now = Date.from(Instant.now());
-                    stmt.setTimestamp(8, new java.sql.Timestamp(now.getTime()));
+                    stmt.setTimestamp(9, new java.sql.Timestamp(now.getTime()));
 
                     boolean partialData = dockingReq.prevPorts() == null || dockingReq.cargo() == null ||
                             dockingReq.crewCount() == 0 || dockingReq.timestamp() == null || dockingReq.portID() == null;
-                    stmt.setBoolean(9, partialData);
+                    stmt.setBoolean(10, partialData);
 
                     stmt.execute();
 
